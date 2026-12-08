@@ -702,3 +702,28 @@ for up to `execution.ingest_batch.task_timeout` seconds before generation.
 A failed or timed-out task stops the run. Check any outstanding server tasks
 before retrying; the same inputs and batch settings reuse the same batch URIs.
 Use a fresh workspace when changing the corpus or batch boundaries.
+
+#### Run VikingBot against a fixed knowledge base
+
+From the repository root, use OpenViking, VikingBot and the RagFS extension from
+the same checkout. Configure `storage.workspace` in `ov.conf` to point to a
+working copy with the existing vector index and resource
+`viking://resources/browsecomp-gold-full`. Use the index's embedding model and
+set the answering model in `bot.agents`. For PACE, configure
+`storage.agfs.grep_snapshot` with an empty mount directory.
+
+```bash
+export PYTHONPATH="$PWD:$PWD/bot:$PWD/sdk/python"
+python benchmark/RAG/scripts/browsecomp_tools.py --config /path/to/ov.conf
+# In a second terminal with the same environment
+python benchmark/RAG/scripts/browsecomp_vikingbot.py --config /path/to/ov.conf \
+  --questions /path/to/questions.json --ids 445 873 --output /path/to/new-run
+```
+
+Supply a JSON object mapping IDs to question text. Omit `--ids` to run the
+entire input in order. The loopback service defaults to port 1944 and exposes
+find, search, grep, list and read to the model. Each question gets a fresh
+session with up to 30 tool iterations by default. Use a new output directory.
+Its manifest records the revision, model, question file hash and snapshot
+identity when mounted. Each answer JSON points to its raw VikingBot JSONL in
+`bot/sessions/`. Scoring is a separate step.

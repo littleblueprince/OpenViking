@@ -695,3 +695,25 @@ BrowseComp-Plus 默认采用 `batched_directory` 入库，每个 ZIP 最多包�
 评测器轮询每个任务，等待上限由 `execution.ingest_batch.task_timeout`（秒）控制。
 任务失败或超时会终止本次运行。重试前先检查服务端在途任务；相同输入和分批设置
 会复用相同的批次 URI。更换语料或调整批次边界时请使用新的工作区。
+
+#### 用 VikingBot 查询固定知识库
+
+从仓库根目录运行以下命令。在同一 checkout 安装 OpenViking、VikingBot 和对应
+RagFS 原生扩展。将 `ov.conf` 的 `storage.workspace` 指向实验工作副本，
+配置原索引所用的 embedding 模型，并在 `bot.agents` 中选择答题模型。
+该副本应包含 `viking://resources/browsecomp-gold-full` 和配套向量索引。
+使用 PACE 时，配置 `storage.agfs.grep_snapshot`，快照挂载目录须为空。
+
+```bash
+export PYTHONPATH="$PWD:$PWD/bot:$PWD/sdk/python"
+python benchmark/RAG/scripts/browsecomp_tools.py --config /path/to/ov.conf
+# 在另一个终端使用相同环境
+python benchmark/RAG/scripts/browsecomp_vikingbot.py --config /path/to/ov.conf \
+  --questions /path/to/questions.json --ids 445 873 --output /path/to/new-run
+```
+
+题单格式为 `{"445": "题干", "873": "题干"}`。省略 `--ids` 会依次跑完整题单。
+服务默认监听本机 1944 端口，只向模型开放 find、search、grep、list、read。
+每题单独建会话，默认最多 30 轮工具调用。输出目录必须是新目录，其中的
+`manifest.json` 记录版本、模型、题单哈希及快照标识；每题的 JSON 指向
+`bot/sessions/` 下的原始 JSONL。此入口负责生成答案和轨迹，评分单独进行。
